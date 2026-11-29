@@ -5,8 +5,7 @@
 확인한 글 링크는 seen_cafe.json에 저장한다.
 
 감시 대상 카페: 부동산스터디 (https://cafe.naver.com/jaegebal)
-키워드: 설명회 · 동의서
-  (재개발 주민설명회/동의서 징구 관련 글을 잡기 위함)
+키워드: 설명회 · 주민설명회 (2026-11-29 파라님 「기존 것 다 날리고 설명회·주민설명회 그런 것만」 — 동의서 뺌 · 제목에 「설명회」 든 글만)
 
 필요한 환경변수:
 - NAVER_CLIENT_ID / NAVER_CLIENT_SECRET : 네이버 개발자센터 검색 API 인증정보
@@ -48,7 +47,9 @@ SEEN_KEEP = 3000
 # 감시 대상 카페 (부동산스터디)
 CAFE_URL_HINT = "cafe.naver.com/jaegebal"
 # 키워드
-KEYWORDS = ["설명회", "동의서"]
+KEYWORDS = ["주민설명회", "설명회"]
+# 제목에 이 말이 있어야 알림(검색은 본문도 잡아서 · 11/29)
+TITLE_MUST = "설명회"
 
 TAG_RE = re.compile(r"<[^>]+>")
 
@@ -131,7 +132,7 @@ def main():
         except Exception as e:
             logger.warning("'%s' 검색 실패: %s", kw, e)
             continue
-        hits = [x for x in items if in_target_cafe(x)]
+        hits = [x for x in items if in_target_cafe(x) and TITLE_MUST in clean(x.get("title"))]
         logger.info("'%s' 검색 %d건 중 부동산스터디 %d건", kw, len(items), len(hits))
         for x in hits:
             link = x.get("link")
