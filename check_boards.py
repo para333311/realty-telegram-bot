@@ -18,7 +18,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -204,122 +204,6 @@ def scrape_seoul_api(url, keywords, row_keywords=(), name=""):
     return posts
 
 
-def scrape_open_portal(url, keywords, row_keywords=(), name=""):
-    """정보공개포털의 공개 기관장 결재문서 AJAX 검색 결과를 읽는다.
-
-    정적 목록에는 검색 행이 없지만, 공식 화면이 사용하는 JSON endpoint는
-    GitHub Actions에서도 접근할 수 있다. 본문 검색으로 섞인 결과를 막기 위해
-    제목과 서울시/감시 대상 자치구를 다시 엄격히 검사한다.
-    """
-    endpoint = "https://www.open.go.kr/othicInfo/infoList/mnstrSanDocList.ajax"
-    today = date.today()
-    start = today - timedelta(days=180)
-    target_gu = tuple(k for k in row_keywords if k.endswith("구")) or tuple(
-        gu for gu in SEOUL_GU_CODE.values()
-        if gu in {
-            "강남구", "강동구", "광진구", "동대문구", "동작구", "마포구",
-            "서대문구", "서초구", "성동구", "송파구", "영등포구", "용산구",
-            "종로구", "중구",
-        }
-    )
-    search_terms = tuple(dict.fromkeys(keywords))
-    if not search_terms:
-        raise ValueError("정보공개포털 검색에는 제목 키워드가 필요합니다")
-
-    session = requests.Session()
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Referer": url,
-        "X-Requested-With": "XMLHttpRequest",
-    }
-    # 검색 화면을 먼저 열어 세션 쿠키를 받는다.
-    page = session.get(url, headers={"User-Agent": USER_AGENT}, timeout=(15, 40))
-    page.raise_for_status()
-
-    posts_by_id = {}
-    searched_rows = 0
-    for keyword in search_terms:
-        payload = {
-            "kwd": keyword,
-            "preKwds": keyword,
-            "reSrchFlag": "off",
-            "othbcSeCd": "",
-            "insttSeCd": "",
-            "eduYn": "N",
-            "startDate": start.strftime("%Y%m%d"),
-            "endDate": today.strftime("%Y%m%d"),
-            "insttCdNm": "",
-            "insttCd": "",
-            "searchInsttCdNmPop": "",
-            "searchMainYn": "",
-            "viewPage": "1",
-            "rowPage": "100",
-            "sort": "s",
-        }
-        response = session.post(
-            endpoint, data=payload, headers=headers, timeout=(15, 50)
-        )
-        response.raise_for_status()
-        data = response.json()
-        result = data.get("result") or data
-        if str(result.get("code")) != "200":
-            raise RuntimeError(
-                f"정보공개포털 API 오류({keyword}): {result.get('code')} "
-                f"{result.get('message') or result.get('rtnMsg') or ''}"
-            )
-        rows = result.get("rtnList") or []
-        searched_rows += len(rows)
-        for row in rows:
-            title = str(row.get("INFO_SJ") or "").strip()
-            # 검색 API는 첨부파일 본문도 검색하므로 제목을 반드시 재검사한다.
-            if not title or keyword not in title:
-                continue
-
-            agency = str(row.get("PROC_INSTT_NM") or "").strip()
-            department = str(row.get("NFLST_CHRG_DEPT_NM") or "").strip()
-            is_seoul = agency == "서울특별시" or any(
-                agency == f"서울특별시 {gu}"
-                or f"서울특별시 {gu}" in department
-                for gu in target_gu
-            )
-            if not is_seoul:
-                continue
-
-            doc_id = str(row.get("PRDCTN_INSTT_REGIST_NO") or "").strip()
-            produced = str(row.get("PRDCTN_DT") or "").strip()
-            inst_type = str(row.get("INSTT_SE_CD") or "").strip()
-            if not doc_id:
-                continue
-            query = urlencode({
-                "prdnNstRgstNo": doc_id,
-                "prdnDt": produced,
-                "nstSeCd": inst_type,
-                "title": "기관장결재문서",
-            })
-            detail = (
-                "https://www.open.go.kr/othicInfo/infoList/infoListDetl3.do?"
-                + query
-            )
-            date_value = ""
-            if len(produced) >= 8 and produced[:8].isdigit():
-                date_value = f"{produced[:4]}-{produced[4:6]}-{produced[6:8]}"
-            display = f"[{agency or '서울특별시'}] {title}"
-            posts_by_id[doc_id] = {
-                "title": display,
-                "link": detail,
-                "date": date_value,
-            }
-
-    posts = sorted(
-        posts_by_id.values(), key=lambda post: post["date"], reverse=True
-    )
-    logger.info(
-        "%s: 정보공개포털 검색 행 %d개, 제목·서울기관 통과 %d건",
-        name or url, searched_rows, len(posts),
-    )
-    return posts
-
-
 def scrape_urban(url, keywords, row_keywords=(), name=""):
     """서울도시공간포털(urban.seoul.go.kr)의 JSON 목록을 읽는다.
 
@@ -452,100 +336,13 @@ def scrape_commission(url, keywords, row_keywords=(), name=""):
     return posts
 
 
-def scrape_jaegebal(url, keywords, row_keywords=(), name=""):
-    """재개발닷컴(gnotices) 목록을 읽는다.
-
-    CloudFront 차단(403)으로 원본 페이지를 직접 읽지 못하는 환경이 있어,
-    원본 파싱이 실패하면 읽기 전용 미러(r.jina.ai)를 폴백으로 사용한다.
-    """
-
-    def _parse_label(label):
-        text = re.sub(r"\s+", " ", (label or "").strip())
-        title = text.split("###", 1)[-1].strip() if "###" in text else text
-        date_val = ""
-        m = re.search(r"(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일", text)
-        if m:
-            date_val = f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
-        return title, date_val, text
-
-    posts = []
-    seen_links = set()
-
-    # 1) 원본 직접 파싱 시도
-    try:
-        response = requests.get(
-            url,
-            headers={"User-Agent": USER_AGENT, "Referer": url},
-            timeout=(20, 40),
-        )
-        if response.status_code == 200:
-            response.encoding = "utf-8"
-            soup = BeautifulSoup(response.text, "html.parser")
-            links = soup.select("a[href*='/gnotices/']")
-            for a in links:
-                title = a.get_text(" ", strip=True)
-                href = a.get("href", "")
-                if not title or not href:
-                    continue
-                full_link = urljoin(url, href)
-                if "/gnotices/" not in full_link:
-                    continue
-                if keywords and not title_matches(title, keywords):
-                    continue
-                if row_keywords:
-                    row_text = a.find_parent().get_text(" ", strip=True) if a.find_parent() else title
-                    if not any(k in row_text for k in row_keywords):
-                        continue
-                m = DATE_RE.search((a.find_parent().get_text(" ", strip=True) if a.find_parent() else "") + " " + title)
-                date_val = m.group() if m else ""
-                if full_link in seen_links:
-                    continue
-                seen_links.add(full_link)
-                posts.append({"title": title, "link": full_link, "date": date_val})
-    except Exception as e:
-        logger.info("%s: 재개발닷컴 원본 파싱 실패(%s), 폴백 시도", name or url, e)
-
-    if posts:
-        logger.info("%s: 재개발닷컴 원본 파싱 %d건", name or url, len(posts))
-        return posts
-
-    # 2) 폴백: r.jina.ai 미러(마크다운) 파싱
-    mirror_url = "https://r.jina.ai/http://" + re.sub(r"^https?://", "", url)
-    mirror = requests.get(mirror_url, timeout=(20, 60))
-    mirror.raise_for_status()
-    text = mirror.text
-
-    # [메타 ### 제목](http://jaegebal.com/gnotices/slug) 형태를 추출
-    pattern = re.compile(r"\[([^\]]+?)\]\((https?://(?:www\.)?jaegebal\.com/gnotices/[^)]+)\)")
-    for label, link in pattern.findall(text):
-        title, date_val, raw = _parse_label(label)
-        if len(title) < 3:
-            continue
-        if keywords and not title_matches(title, keywords):
-            continue
-        if row_keywords and not any(k in raw for k in row_keywords):
-            continue
-        full_link = link.replace("http://", "https://")
-        if full_link in seen_links:
-            continue
-        seen_links.add(full_link)
-        posts.append({"title": title, "link": full_link, "date": date_val})
-
-    logger.info("%s: 재개발닷컴 미러 파싱 %d건", name or url, len(posts))
-    return posts
-
-
 def scrape_board(url, keywords, row_keywords=(), name=""):
-    if "open.go.kr/othicInfo/infoList/mnstrSanDocList" in url:
-        return scrape_open_portal(url, keywords, row_keywords, name)
     if "openapi.seoul.go.kr" in url:
         return scrape_seoul_api(url, keywords, row_keywords, name)
     if "urban.seoul.go.kr" in url and ".json" in url:
         return scrape_urban(url, keywords, row_keywords, name)
     if "commission.eseoul.go.kr" in url:
         return scrape_commission(url, keywords, row_keywords, name)
-    if "jaegebal.com/gnotices" in url:
-        return scrape_jaegebal(url, keywords, row_keywords, name)
     """게시판 목록에서 (제목, 링크, 날짜) 목록을 추출한다. jejeboard의 검증된 로직."""
     last_error = None
     for attempt in range(FETCH_ATTEMPTS):
@@ -715,6 +512,11 @@ def main():
                     seen[name] = {"name": name, "keys": [], "error": True}
                 continue
 
+            # 대상 밖(재건축·지역주택·역세권 · 관리처분 뒤 단계)은 알림도 기록도 안 한다 — keywords.out_of_scope(11/30)
+            dropped = [p for p in posts if keyword_presets.out_of_scope(p["title"])]
+            if dropped:
+                posts = [p for p in posts if p not in dropped]
+                logger.info("%s: 대상 밖 %d건 뺌", name, len(dropped))
             keys = [post_key(p) for p in posts]
 
             if entry is None or entry.get("error"):

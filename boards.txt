@@ -27,26 +27,19 @@
 도시계획 열람공고 | https://urban.seoul.go.kr/wrtanc/getWrtancList.json?searchGubun=ing&pageSize=100 | | 강남구,강동구,광진구,동대문구,동작구,마포구,서대문구,서초구,성동구,송파구,영등포구,용산구,종로구,중구
 # 결정고시: 4개 유형(결정고시·지구단위계획·정비사업구역계·도시개발사업 관련) 제목 키워드 + 14개 구(구 이름) 필터
 도시계획 결정고시 | https://urban.seoul.go.kr/ntfc/getNtfcList.json?pageSize=100 | @도시계획 | 강남구,강동구,광진구,동대문구,동작구,마포구,서대문구,서초구,성동구,송파구,영등포구,용산구,종로구,중구
-# 서울정보소통광장에는 /openapi JSONP가 있으나 GitHub Actions 해외 IP에서는
-# TCP 연결 자체가 차단된다. 같은 결재문서를 제공하면서 Actions에서 접속 가능한
-# 행정안전부 정보공개포털의 공식 AJAX 검색을 아래에서 대체 경로로 사용한다.
 
-# ── 서울시 도시·건축위원회 10개 위원회 일정·결과 (commission.eseoul.go.kr) ──
+# ── 서울시 도시·건축위원회 일정·결과 (commission.eseoul.go.kr) ──
+# 11/30 건축·교통영향평가·공공지원민간임대·공공주택 위원회 걷음(연번 전과 멂·빈 게시판 — 기획 재재 소싱처 정리)
 도시계획위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM01
 도시건축공동위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM02
 도시재정비위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM03
-건축위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM05
 신속통합기획자문단 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM07
 정비사업통합심의위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM08
-교통영향평가위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM09
 소규모주택정비통합심의위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM10
-공공지원민간임대주택통합심의위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM11
-공공주택통합심의위원회 일정·결과 | https://commission.eseoul.go.kr/cmitInfo/cmitSchdulList.do?cmitId=CM12
 
 # ── 전용 정비사업/도시정비 게시판 (전체 알림) ──
 강남구 | https://www.gangnam.go.kr/board/union6/list.do?mid=ID02_01130505
 동작구 | https://www.dongjak.go.kr/portal/bbs/B0001387/list.do?menuNo=201575
-동작구 결재문서 | https://www.dongjak.go.kr/portal/singl/openApi/openDocList.do?menuNo=200144 | | 도시정비과
 용산구 | https://www.yongsan.go.kr/portal/bbs/B0000170/list.do?menuNo=200848&deptId=3020154&sdate=&edate=&searchCnd=1&searchWrd=
 용산구 고시공고 | https://www.yongsan.go.kr/portal/bbs/B0000029/list.do?menuNo=200139 | @표준
 종로구 | https://www.jongno.go.kr/portal/bbs/selectBoardList.do?bbsId=BBSMSTR_000000000175&menuId=400675&menuNo=400675
@@ -54,21 +47,12 @@
 동대문구 | https://www.ddm.go.kr/www/selectBbsNttList.do?key=904&bbsNo=38&integrDeptCode=&searchCnd=all&searchKrwd=&searchCtgry=%EB%8F%84%EC%8B%9C%EC%A0%95%EB%B9%84
 강동구 | https://www.gangdong.go.kr/web/newportal/bbs/b_111
 
-# ── 재개발닷컴(jaegebal.com) 통합 게시판 ──
-# 여러 기관의 고시·공고·보도자료를 한곳에 모아주는 집계 사이트.
-# - 고시/공고: sido=seoul로 서울만 받는다.
-# - 보도자료: 출처(서울시·국토교통부·한국부동산원 등) 상관없이 전부 받으므로
-#   기관 필터(org=)를 빼고 kind=press만 준다.
-# 이미 개별 감시 중인 구청·서울시보도자료와 겹치는 항목은 제목+날짜가 달라
-# 중복 알림될 수 있으니, 첫 회차 로그(행 N개 파싱)로 건수를 보고 조정한다.
-재개발닷컴 고시(서울) | https://jaegebal.com/gnotices?sido=seoul&kind=gosi
-재개발닷컴 공고(서울) | https://jaegebal.com/gnotices?sido=seoul&kind=gongo
-재개발닷컴 보도자료 | https://jaegebal.com/gnotices?kind=press
+# ── 재개발닷컴(jaegebal.com) 고시·공고·보도자료 — 맥으로 옮김(11/30) ──
+# 해외 IP 에서 고시·공고는 10월부터 0건, 보도자료는 남의 미러(r.jina.ai) 경유였다(11/27 「다른 IP 로 읽으면 우회」 방침과 어긋남).
+# 맥 국내 IP 의 재개발닷컴 전용 창이 하루 한 번 /gnotices 첫 쪽만 읽는다(paracano tools/재개발닷컴-살살.py).
 
-# ── 구청별 결재문서 공개 게시판 ──
-# 각 구청 결재문서 화면은 실제 목록 없이 서울정보소통광장 JavaScript만 호출해
-# 정적 파싱 결과가 항상 0건이었다. 아래 정보공개포털 검색 하나로 서울시 본청과
-# 감시 대상 14개 구의 기관장 결재문서를 통합 감시한다.
+# ── 결재문서 ── 재재보드에서는 안 본다(11/30 동작구 결재문서·성동구 정보공개·check_korea.py 걷음).
+# 서울정보소통광장 결재문서·정보공개포털 정보목록은 맥(국내 IP)의 paracano tools/공문서-감시.py·공문서-정보목록.py 가 본다.
 
 # ── 고시공고/공지 게시판 + 키워드 필터 ──
 # 마포구: pageSize=30이 실제로 먹는 것을 확인했지만(10 → 19건, 30 → 39건) 주소를
@@ -77,11 +61,8 @@
 #  목록을 넓히는 순간 과거분이 한꺼번에 알림될 수 있어 별도 회차에 조정 예정)
 마포구 | https://www.mapo.go.kr/site/main/board/notice/list?baCommSelec=false&sc=&sv=&pageSize=10 | @정비
 성동구 | https://www.sd.go.kr/main/selectBbsNttList.do?key=1307&bbsNo=166&integrDeptCode=&searchCtgry=&searchCnd=SJ&searchKrwd= | @정비
-성동구 정보공개 | https://www.sd.go.kr/main/selectOpenOrginlList.do?key=1270 | @표준
 영등포구 | http://openapi.seoul.go.kr:8088/{KEY}/json/YdpNewsNoticeList/1/30/ | @정비
 광진구 | https://www.gwangjin.go.kr/portal/bbs/B0000001/list.do?pageIndex=1&menuNo=200190&deptId=&searchCnd=1&searchWrd=&sdate=&edate= | @정비
-# 광진구 정보공개 화면에서 opengov /openapi JSONP 규격(gvrncd=100020)을 확인했다.
-# 다만 Actions에서는 opengov 연결이 차단되므로 아래 정보공개포털 통합 검색이 대체한다.
 광진구 고시공고 입법예고 | https://www.gwangjin.go.kr/portal/bbs/B0000378/list.do?menuNo=200192 | @표준
 중구 | https://www.junggu.seoul.kr/content.do?cmsid=14232 | @표준
 서대문구 | https://www.sdm.go.kr/news/notice/notice.do | @정비
@@ -89,8 +70,3 @@
 서초구 도시계획 | https://www.seocho.go.kr/site/seocho/ex/bbs/List.do?cbIdx=270 | @정비
 송파구 | https://www.songpa.go.kr/www/sub.do?key=2776 | @정비
 양천구 | https://www.yangcheon.go.kr/site/yangcheon/ex/seol/seolCollectList.do | @정비
-
-# ── 정보공개포털(open.go.kr) — 제거됨 (2026-07-17) ──
-# 기관장 결재문서 검색(mnstrSanDocList)에는 서울 문서가 없어 항상 0건이었고
-# 해외 IP에서 타임아웃도 잦았다. 서울시·자치구 결재문서는 집 노트북의
-# check_korea.py가 서울정보소통광장(opengov) 서버 검색으로 전부 커버한다.

@@ -76,3 +76,33 @@ def resolve(tokens):
         else:
             resolved.append(token)
     return list(dict.fromkeys(resolved)), unknown
+
+
+# ── 대상 밖 거름(11/30) ──
+# 파라님 11/27 「재건축은 다 빼 · 여의도 정도만 · 지역주택·역세권 빼 · 공공은 넣자 · 관처 착공 준공 단계도 빼자」.
+# 맥 정비닥터·재개발닷컴 살살과 같은 줄이다. 낱말은 exclude_rules.json(사본 · 정본은 paracano 재재분석/대상거름.json).
+import json as _json
+import os as _os
+
+_RULES_FILE = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "exclude_rules.json")
+with open(_RULES_FILE, encoding="utf-8") as _f:
+    EXCLUDE_RULES = _json.load(_f)
+
+
+def out_of_scope(title):
+    """대상 밖 제목이면 까닭 낱말을, 아니면 None 을 돌려준다.
+
+    - 관리처분 뒤 단계(관리처분·이주·철거·착공·준공·입주·청산) 낱말이 있으면 뺀다.
+    - 재건축·지역주택·역세권 낱말이 있고 재개발·여의도가 함께 없으면 뺀다
+      (「재개발·재건축 정비계획」 처럼 둘 다 든 제목, 여의도 재건축은 남긴다).
+    """
+    flat = "".join((title or "").split())
+    for w in EXCLUDE_RULES["관처뒤"]:
+        if w in flat:
+            return w
+    if any(k in flat for k in EXCLUDE_RULES["남김"]):
+        return None
+    for w in EXCLUDE_RULES["뺄유형"]:
+        if w in flat:
+            return w
+    return None

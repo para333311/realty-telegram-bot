@@ -75,3 +75,23 @@ def fetch_posts(blog_id, timeout=15):
         })
 
     return channel_title, posts
+
+
+EXCLUDE_FILE = "blogs_exclude.txt"
+
+
+def load_excluded(path=EXCLUDE_FILE):
+    """blogs_exclude.txt 의 블로그 아이디 집합(# 뒤는 까닭 — 무시). 파일이 없으면 빈 집합."""
+    out = set()
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                blog_id = extract_blog_id(line.split()[0])
+                if blog_id:
+                    out.add(blog_id)
+    except FileNotFoundError:
+        pass
+    return out

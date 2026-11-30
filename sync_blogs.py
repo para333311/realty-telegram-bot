@@ -186,9 +186,14 @@ def main():
         )
         return 1
 
+    # 제외 목록(blogs_exclude.txt)은 이웃이어도 blogs.txt 에 안 적는다 — 이웃은 그대로, 알림만 뺌(11/30)
+    excluded = naver_blog.load_excluded()
+    skipped = [b for b, _ in buddies if b in excluded]
+    buddies = [(b, n) for b, n in buddies if b not in excluded]
     names = dict(buddies)
     buddy_ids = [blog for blog, _ in buddies]
     manual_ids, previous_auto = parse_blogs_file(BLOGS_FILE, set(buddy_ids))
+    manual_ids = [b for b in manual_ids if b not in excluded]
 
     added = [b for b in buddy_ids if b not in previous_auto]
     removed = [b for b in previous_auto if b not in buddy_ids]
@@ -210,7 +215,8 @@ def main():
     delta = " ".join(p for p in (f"+{len(added)}" if added else "",
                                  f"-{len(removed)}" if removed else "") if p)
     lines = [f"📋 네이버 이웃 {len(buddy_ids)}명 ({delta or '변동 없음'})"]
-    lines.append(f"직접 추가 {len(manual_ids)}개 · 알림 대상 {len(buddy_ids) + len(manual_ids)}개")
+    lines.append(f"직접 추가 {len(manual_ids)}개 · 알림 대상 {len(buddy_ids) + len(manual_ids)}개"
+                 + (f" · 제외 목록 {len(skipped)}개" if skipped else ""))
     if added:
         lines.append("")
         lines += [f"➕ {names.get(b, b)} ({b})" for b in added[:20]]

@@ -13,7 +13,6 @@ import sys
 
 import keywords as keyword_presets
 from check_once import title_matches
-from check_korea import KEYWORDS as OPENGOV_KEYWORDS
 from check_sibo import KEYWORDS as SIBO_KEYWORDS
 
 # ── 반드시 알림되어야 하는 실제 문서 제목 ──────────────────────────────
@@ -55,10 +54,8 @@ MUST_MATCH = [
     "주택재개발정비사업 관리처분계획 인가 고시",
 ]
 
-# opengov(집 노트북 결재문서 감시)는 키워드당 검색 1회 비용이 있어 소음이 큰
-# '역세권·지구단위계획·토지거래허가'를 의도적으로 뺐다. 구청 게시판(@표준)이
-# 같은 내용을 커버하므로 여기서만 예외로 둔다.
-MUST_MATCH_EXCEPT_OPENGOV = [
+# (옛 opengov 예외 목록 — check_korea.py 걷음(11/30) 뒤로는 모든 세트가 이것도 잡아야 한다)
+MUST_MATCH_EXTRA = [
     "역세권 장기전세주택 건립 관련 지구단위계획 결정",
     "도로 지목에 한한 토지거래허가구역 지정 공고",
 ]
@@ -92,13 +89,31 @@ MUST_NOT_MATCH = [
 ]
 
 
+# 대상 밖 — 알림에서 빠져야 하는 제목(파라님 11/27 · 맥 정비닥터·재개발닷컴과 같은 줄)
+OUT_OF_SCOPE = [
+    "잠실우성1·2·3차 재건축 정비계획 변경 결정 고시",
+    "목동6단지 재건축 안전진단 용역 입찰 공고",
+    "주택재개발정비사업 관리처분계획 인가 고시",
+    "북아현2구역 이주 및 철거 안내",
+    "역세권 장기전세주택 건립 관련 지구단위계획 결정",
+    "OO지역주택조합 조합원 모집 신고 수리 공고",
+]
+# 대상 안 — 빠지면 안 되는 제목
+IN_SCOPE = [
+    "여의도 시범아파트 재건축 정비계획 결정",
+    "재개발·재건축 정비계획 수립 지침 개정",
+    "신속통합기획 후보지 신청 동의양식 번호부여 알림",
+    "모아타운 관리계획(안) 주민공람 공고",
+    "공공재개발 후보지 선정 결과",
+]
+
+
 def keyword_sets():
     sets = {}
     for name in keyword_presets.PRESETS:
         resolved, unknown = keyword_presets.resolve([name])
         assert not unknown, f"프리셋 해석 실패: {unknown}"
         sets[name] = resolved
-    sets["opengov"] = OPENGOV_KEYWORDS
     return sets
 
 
@@ -107,9 +122,7 @@ def main():
     sets = keyword_sets()
 
     for name, kws in sets.items():
-        expected = list(MUST_MATCH)
-        if name != "opengov":
-            expected += MUST_MATCH_EXCEPT_OPENGOV
+        expected = list(MUST_MATCH) + MUST_MATCH_EXTRA
         for title in expected:
             if not title_matches(title, kws):
                 failures.append(f"[{name}] 누락: {title}")
@@ -137,6 +150,14 @@ def main():
         if not any(k in title for k in SIBO_KEYWORDS):
             failures.append(f"[서울시보] 누락: {title}")
 
+    # 대상 밖 거름(11/30 · keywords.out_of_scope) — 재건축(여의도 남김)·지역주택·역세권·관리처분 뒤 단계
+    for title in OUT_OF_SCOPE:
+        if not keyword_presets.out_of_scope(title):
+            failures.append(f"[대상 밖] 못 뺌: {title}")
+    for title in IN_SCOPE:
+        if keyword_presets.out_of_scope(title):
+            failures.append(f"[대상 밖] 잘못 뺌: {title}")
+
     for name, kws in sets.items():
         print(f"{name}: {len(kws)}개 키워드")
     if failures:
@@ -144,7 +165,7 @@ def main():
         for f in failures:
             print("  ✗", f)
         return 1
-    total = len(MUST_MATCH) + len(MUST_MATCH_EXCEPT_OPENGOV)
+    total = len(MUST_MATCH) + len(MUST_MATCH_EXTRA)
     print(
         f"\n✅ 통과: 실제 문서 {total}종 알림 확인, "
         f"오탐 후보 {len(MUST_NOT_MATCH)}종 차단 확인"

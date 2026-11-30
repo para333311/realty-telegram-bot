@@ -33,6 +33,7 @@ RED_MARK = re.compile(r"정비\s*계획|정비\s*구역")
 import urllib3
 from bs4 import BeautifulSoup
 
+import keywords as keyword_presets
 from check_once import send_message
 
 try:
@@ -120,7 +121,8 @@ def extract_matches(session, filename):
         for _, title, _ in found:
             entries.append(" ".join(title.split()))
 
-    return [t for t in entries if any(k in t for k in KEYWORDS)]
+    # 대상 밖(재건축·지역주택·역세권 · 관리처분 뒤 단계)은 뺀다 — keywords.out_of_scope(11/30 · 게시판과 같은 줄)
+    return [t for t in entries if any(k in t for k in KEYWORDS) and not keyword_presets.out_of_scope(t)]
 
 
 def load_seen():

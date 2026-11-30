@@ -234,7 +234,8 @@ def load_blog_ids():
             blog_id = naver_blog.extract_blog_id(line)
             if blog_id and blog_id not in blog_ids:
                 blog_ids.append(blog_id)
-    return blog_ids
+    excluded = naver_blog.load_excluded()  # blogs_exclude.txt — 이웃은 그대로, 알림만 뺌(11/30)
+    return [b for b in blog_ids if b not in excluded]
 
 
 def load_seen():
