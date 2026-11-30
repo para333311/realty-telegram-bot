@@ -4,7 +4,8 @@ boards.txt에 적힌 게시판들을 확인해서, 처음 보는 공고(키워�
 텔레그램으로 알림을 보낸다. 확인한 공고는 seen_boards.json에 저장한다.
 
 boards.txt 형식 (| 로 구분, 키워드는 쉼표로 여러 개, 비우면 전체):
-    이름 | 게시판주소 | 키워드1,키워드2
+    이름 | 게시판주소 | 키워드1,키워드2 | 부서1,부서2 | 묶음
+    5번째 칸 `묶음`: 새 글을 건마다 보내지 않고 모아 두었다가 하루 한 통(DIGEST_HOUR 시 뒤 첫 바퀴)
 
 필요한 환경변수:
 - TELEGRAM_BOT_TOKEN: BotFather에서 발급받은 봇 토큰
@@ -17,7 +18,7 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urljoin
 
 import requests
@@ -43,6 +44,9 @@ SEEN_KEEP = 300  # 게시판별로 보관할 확인한 공고 수
 FETCH_WORKERS = 5
 FETCH_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = 5
+KST = timezone(timedelta(hours=9))
+DIGEST_HOUR = 18   # 묶음 게시판은 이 시각(KST) 뒤 첫 바퀴에 하루 한 통
+DIGEST_MAX = 15    # 한 통에 담는 글 수(텔레그램 글 길이 한도 안)
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -76,9 +80,11 @@ def load_boards():
             row_keywords = []
             if len(parts) >= 4 and parts[3]:
                 row_keywords = [k.strip() for k in parts[3].split(",") if k.strip()]
+            # 5번째 칸 `묶음`: 흐름 파악용(정책 보도자료 등) — 하루 한 통으로 모아 보낸다(11/30)
+            digest = len(parts) >= 5 and parts[4] == "묶음"
             boards.append({
                 "name": parts[0], "url": parts[1],
-                "keywords": keywords, "row_keywords": row_keywords,
+                "keywords": keywords, "row_keywords": row_keywords, "digest": digest,
             })
     return boards
 
@@ -562,6 +568,34 @@ def fetch_all(boards):
     return results
 
 
+def flush_digest(token, chat_id, name, entry, new_posts, now=None):
+    """묶음 게시판: 새 글은 entry['pending'] 에 모으고, DIGEST_HOUR 시 뒤 그날 첫 바퀴에 한 통으로 보낸다.
+
+    보내기에 실패하면 pending 이 그대로 남아 다음 바퀴에 다시 보낸다.
+    """
+    now = now or datetime.now(KST)
+    pending = entry.setdefault("pending", [])
+    for post in reversed(new_posts):  # 오래된 글부터
+        pending.append(post)
+        entry["keys"].insert(0, post_key(post))
+        logger.info("묶음에 담음: [%s] %s", name, post["title"])
+    today = now.strftime("%Y-%m-%d")
+    if not pending or now.hour < DIGEST_HOUR or entry.get("digest_sent") == today:
+        return False
+    shown = pending[-DIGEST_MAX:]
+    lines = [f"📰 {name} — 정비 관련 {len(pending)}건"]
+    for post in shown:
+        date_part = f" ({post['date']})" if post.get("date") else ""
+        lines.append(f"· {post['title']}{date_part}\n{post['link']}")
+    if len(pending) > len(shown):
+        lines.append(f"· 앞선 {len(pending) - len(shown)}건 줄임")
+    send_message(token, chat_id, "\n".join(lines), disable_preview=True)
+    logger.info("notified: [%s] 하루 묶음 %d건", name, len(pending))
+    entry["pending"] = []
+    entry["digest_sent"] = today
+    return True
+
+
 def main():
     boards = load_boards()
     if not boards:
@@ -604,6 +638,9 @@ def main():
 
             known = set(entry["keys"])
             new_posts = [p for p in posts if post_key(p) not in known]
+            if board.get("digest"):
+                flush_digest(token, chat_id, name, entry, new_posts)
+                new_posts = []
             for post in reversed(new_posts):  # 오래된 공고부터 순서대로 발송
                 date_part = f" ({post['date']})" if post["date"] else ""
                 # 번호부여·동의서처럼 동의 절차가 실제로 시작된 공고는 빨간

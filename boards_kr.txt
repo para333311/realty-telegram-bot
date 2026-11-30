@@ -9,3 +9,7 @@
 용산구 고시공고 | https://www.yongsan.go.kr/portal/bbs/B0000095/list.do?menuNo=200233 | @표준
 # 서초구 고시공고 — 홈페이지 고시공고 화면이 iframe 으로 부르는 전자민원(eminwon) 목록(11/30 · 하루 약 10건)
 서초구 고시공고 | https://eminwon.seocho.go.kr/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do?not_ancmt_se_code=01,02,04 | @정비
+
+# 국토교통부 보도자료 — 누리집 공식 목록(robots 허용 · /USR/NEWS 막지 않음 · 첫 쪽 10건). 정책 흐름 파악용이라 5번째 칸 `묶음` = 하루 한 통(18시 뒤 첫 바퀴).
+# 정책브리핑(korea.kr) 부처 RSS 는 11/30 주소가 404 라 누리집 목록을 쓴다. 대상 밖 거름(재건축·관처 뒤)은 다른 게시판과 같은 정본.
+국토부 보도자료 | https://www.molit.go.kr/USR/NEWS/m_71/lst.jsp | @표준,도시정비,노후계획도시,1기+신도시 | | 묶음
