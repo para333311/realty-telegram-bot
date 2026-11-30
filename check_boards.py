@@ -36,8 +36,9 @@ except ImportError:
 logging.basicConfig(format="%(asctime)s - %(levelname)s - %(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-BOARDS_FILE = "boards.txt"
-SEEN_FILE = "seen_boards.json"
+# 맥(국내 IP) 판은 같은 코드를 다른 목록·기록으로 돌린다 — paracano tools/재재보드-국내.py(11/30)
+BOARDS_FILE = os.environ.get("BOARDS_FILE", "boards.txt")
+SEEN_FILE = os.environ.get("SEEN_FILE", "seen_boards.json")
 SEEN_KEEP = 300  # 게시판별로 보관할 확인한 공고 수
 FETCH_WORKERS = 5
 FETCH_ATTEMPTS = 3
@@ -336,6 +337,83 @@ def scrape_commission(url, keywords, row_keywords=(), name=""):
     return posts
 
 
+_CA_BUNDLE = None
+
+
+def _ca_bundle():
+    """certifi 루트 + intermediates.pem(구청이 안 보내는 중간 인증서)을 합친 검증 묶음 — 검증은 그대로 한다."""
+    global _CA_BUNDLE
+    if _CA_BUNDLE is None:
+        import certifi
+        import tempfile
+        extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "intermediates.pem")
+        fd, path = tempfile.mkstemp(suffix=".pem")
+        with os.fdopen(fd, "w") as out:
+            out.write(open(certifi.where()).read())
+            if os.path.exists(extra):
+                out.write("\n" + open(extra).read())
+        _CA_BUNDLE = path
+    return _CA_BUNDLE
+
+
+def _get(url, method="GET", data=None, referer=None):
+    """읽기 전용 GET/POST. 구청 몇 곳(성동·중구)은 중간 인증서를 안 보내 파이썬 검증이 늘 실패했다
+    (브라우저·curl 은 스스로 채워 열림 · 11/30 실측) — 그 중간 인증서를 intermediates.pem 에 두고 함께 검증한다."""
+    return requests.request(
+        method, url, data=data, verify=_ca_bundle(), timeout=(20, 40),
+        headers={"User-Agent": USER_AGENT, "Referer": referer or url},
+    )
+
+
+def _page_encoding(response):
+    """쪽이 EUC-KR 이라고 밝히면 cp949, 아니면 utf-8 (서대문구는 EUC-KR 이라 utf-8 로 읽으면 제목이 깨져 거름 0건이었다 · 11/30)."""
+    head = response.content[:3000].lower()
+    if b"euc-kr" in head or b"ks_c_5601" in head or "euc-kr" in (response.headers.get("content-type") or "").lower():
+        return "cp949"
+    return "utf-8"
+
+
+def scrape_eminwon(url, keywords, row_keywords=(), name=""):
+    """구청 전자민원(eminwon) 고시공고 목록 — 홈페이지 고시공고 화면이 iframe 으로 부르는 같은 POST(11/30 서초 실측).
+
+    주소 꼴: https://eminwon.<구>.go.kr/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do?not_ancmt_se_code=01,02,04
+    """
+    from urllib.parse import parse_qs, urlparse
+    u = urlparse(url)
+    q = parse_qs(u.query)
+    base = f"{u.scheme}://{u.netloc}{u.path}"
+    code = (q.get("not_ancmt_se_code") or ["01,02,04"])[0]
+    data = {
+        "jndinm": "OfrNotAncmtEJB", "context": "NTIS", "method": "selectListOfrNotAncmt",
+        "methodnm": "selectListOfrNotAncmtHomepage", "homepage_pbs_yn": "Y", "subCheck": "Y",
+        "ofr_pageSize": "30", "not_ancmt_se_code": code,
+        "title": "고시공고", "countYn": "Y", "pageIndex": "1", "Key": "B_Subject",
+    }
+    list_page = f"{u.scheme}://{u.netloc}/emwp/jsp/ofr/OfrNotAncmtLSub.jsp?not_ancmt_se_code={code}"
+    response = _get(base, method="POST", data=data, referer=list_page)
+    response.encoding = _page_encoding(response)
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    rows = soup.select("table tr")
+    posts = []
+    for row in rows:
+        tds = row.find_all("td")
+        if len(tds) < 5:
+            continue
+        number, title = tds[1].get_text(" ", strip=True), tds[2].get_text(" ", strip=True)
+        if len(title) < 3:
+            continue
+        if keywords and not title_matches(title, keywords):
+            continue
+        if row_keywords and not any(k in row.get_text(" ", strip=True) for k in row_keywords):
+            continue
+        date_val = pick_posting_date(DATE_ALL_RE.findall(tds[4].get_text(" ", strip=True)))
+        # 글 하나 열기도 POST 라 주소로 못 건넨다 — 목록 화면 주소(고시공고 번호는 제목 옆에)
+        posts.append({"title": f"{title} [{number}]" if number else title, "link": list_page, "date": date_val})
+    logger.info("%s: 행 %d개 파싱, 필터 통과 %d건", name or url, len(rows), len(posts))
+    return posts
+
+
 def scrape_board(url, keywords, row_keywords=(), name=""):
     if "openapi.seoul.go.kr" in url:
         return scrape_seoul_api(url, keywords, row_keywords, name)
@@ -344,15 +422,13 @@ def scrape_board(url, keywords, row_keywords=(), name=""):
     if "commission.eseoul.go.kr" in url:
         return scrape_commission(url, keywords, row_keywords, name)
     """게시판 목록에서 (제목, 링크, 날짜) 목록을 추출한다. jejeboard의 검증된 로직."""
+    if "/ofr/action/OfrAction.do" in url:
+        return scrape_eminwon(url, keywords, row_keywords, name)
     last_error = None
     for attempt in range(FETCH_ATTEMPTS):
         try:
-            response = requests.get(
-                url,
-                headers={"User-Agent": USER_AGENT, "Referer": url},
-                timeout=(20, 40),
-            )
-            response.encoding = "utf-8"
+            response = _get(url)
+            response.encoding = _page_encoding(response)
             response.raise_for_status()
             break
         except Exception as e:

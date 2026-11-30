@@ -1,0 +1,11 @@
+# 맥(국내 IP)에서 읽는 게시판 — 형식은 boards.txt 와 같다.
+# 깃허브 액션(해외 IP)이 끊기는 곳만 여기 둔다. 같은 게시판을 두 목록에 두지 않는다(같은 일 두 곳 금지).
+# 돌리는 곳: paracano tools/재재보드-국내.py(맥 launchd · 하루 몇 번) → 🏠 재재_보드. 기록은 맥에만.
+# 11/30 기획 재재 소싱처 정리 — 1·2급지 구청 게시판 빈칸 메우기.
+
+# 용산구 — 해외 IP 연결을 끊음(RemoteDisconnected · 11/30 액션 로그)
+용산구 | https://www.yongsan.go.kr/portal/bbs/B0000170/list.do?menuNo=200848&deptId=3020154&sdate=&edate=&searchCnd=1&searchWrd=
+# 옛 B0000029 는 고시공고가 아니라 오래된 행정 공고판이었다(2022년 글이 맨 위) → 진짜 고시/공고 B0000095
+용산구 고시공고 | https://www.yongsan.go.kr/portal/bbs/B0000095/list.do?menuNo=200233 | @표준
+# 서초구 고시공고 — 홈페이지 고시공고 화면이 iframe 으로 부르는 전자민원(eminwon) 목록(11/30 · 하루 약 10건)
+서초구 고시공고 | https://eminwon.seocho.go.kr/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do?not_ancmt_se_code=01,02,04 | @정비

@@ -171,6 +171,11 @@ def keyword_in_title(title, keyword):
     # 공백 제거가 없는 낱말을 만들어내는 키워드는 원문 그대로 비교한다.
     flat = title if flat_keyword in NO_SPACE_STRIP_KEYWORDS else _strip_spaces(title)
 
+    # '번호부여'는 「건물번호 부여 고시」·「도로명주소 번호 부여」 같은 주소 행정에도 쓰인다(11/30 서초 고시공고 실측) —
+    # 동의서 연번 부여만 잡게 주소 행정 낱말이 있으면 매치하지 않는다.
+    if flat_keyword == "번호부여" and any(w in flat for w in ("건물번호", "도로명", "주소")):
+        return False
+
     if flat_keyword == "동의서":
         if flat_keyword not in flat:
             return False

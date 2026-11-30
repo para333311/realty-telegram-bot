@@ -40,8 +40,6 @@
 # ── 전용 정비사업/도시정비 게시판 (전체 알림) ──
 강남구 | https://www.gangnam.go.kr/board/union6/list.do?mid=ID02_01130505
 동작구 | https://www.dongjak.go.kr/portal/bbs/B0001387/list.do?menuNo=201575
-용산구 | https://www.yongsan.go.kr/portal/bbs/B0000170/list.do?menuNo=200848&deptId=3020154&sdate=&edate=&searchCnd=1&searchWrd=
-용산구 고시공고 | https://www.yongsan.go.kr/portal/bbs/B0000029/list.do?menuNo=200139 | @표준
 종로구 | https://www.jongno.go.kr/portal/bbs/selectBoardList.do?bbsId=BBSMSTR_000000000175&menuId=400675&menuNo=400675
 종로구 고시공고 | https://www.jongno.go.kr/portal/bbs/selectBoardList.do?bbsId=BBSMSTR_000000000271&menuNo=1756&menuId=1756 | @표준
 동대문구 | https://www.ddm.go.kr/www/selectBbsNttList.do?key=904&bbsNo=38&integrDeptCode=&searchCnd=all&searchKrwd=&searchCtgry=%EB%8F%84%EC%8B%9C%EC%A0%95%EB%B9%84
@@ -55,11 +53,11 @@
 # 서울정보소통광장 결재문서·정보공개포털 정보목록은 맥(국내 IP)의 paracano tools/공문서-감시.py·공문서-정보목록.py 가 본다.
 
 # ── 고시공고/공지 게시판 + 키워드 필터 ──
-# 마포구: pageSize=30이 실제로 먹는 것을 확인했지만(10 → 19건, 30 → 39건) 주소를
-# 바꾸면 기록 키가 달라져 과거 공고가 재알림될 수 있어 주소는 그대로 둔다.
-# (기록 키를 '이름' 기준으로 바꿔 이제는 안전하지만, 마포구 기록이 0건이라
-#  목록을 넓히는 순간 과거분이 한꺼번에 알림될 수 있어 별도 회차에 조정 예정)
-마포구 | https://www.mapo.go.kr/site/main/board/notice/list?baCommSelec=false&sc=&sv=&pageSize=10 | @정비
+# 11/30 다시 봄(기획 재재 소싱처 정리): 마포구는 옛 주소가 일반 공지(고시공고 아님)라 30일 0건 → 고시공고 목록으로 바꿈(새 이름이라 기준선부터).
+# 성동구·중구는 해외 IP 문제가 아니라 중간 인증서를 안 보내 늘 실패했다 → intermediates.pem 로 검증.
+# 서대문구는 EUC-KR 쪽을 utf-8 로 읽어 제목이 깨져 0건이었다 → 쪽 문자셋대로 읽음.
+# 용산구 2곳은 해외 IP 를 끊어(RemoteDisconnected) boards_kr.txt(맥 국내 IP 판)로 옮김.
+마포구 고시공고 | https://www.mapo.go.kr/site/main/nPortal/list | @정비
 성동구 | https://www.sd.go.kr/main/selectBbsNttList.do?key=1307&bbsNo=166&integrDeptCode=&searchCtgry=&searchCnd=SJ&searchKrwd= | @정비
 영등포구 | http://openapi.seoul.go.kr:8088/{KEY}/json/YdpNewsNoticeList/1/30/ | @정비
 광진구 | https://www.gwangjin.go.kr/portal/bbs/B0000001/list.do?pageIndex=1&menuNo=200190&deptId=&searchCnd=1&searchWrd=&sdate=&edate= | @정비
