@@ -9,7 +9,7 @@ GitHub Actions(해외 IP)에서 차단·불안정한 한국 정부사이트를 *
 > 정보공개포털(open.go.kr)은 서울 문서에 한해 opengov와 같은 내용의 중복 창구라
 > 연동하지 않습니다(orginlInfoList.ajax가 브라우저 외 요청을 491로 거부하는 점도 확인).
 
-- GitHub Actions는 지금처럼 그대로 둡니다(블로그·부리니·카페·잘 되는 구청들).
+- GitHub Actions는 지금처럼 그대로 둡니다(블로그·카페·잘 되는 구청들).
 - 한국 서버에서는 `check_korea.py`만 cron으로 돌립니다.
 - 알림은 **같은 텔레그램 봇**으로 가서, 사용자는 같은 채팅에서 함께 받습니다.
 - 상태 파일 `seen_korea.json`은 이 서버 로컬에만 저장됩니다(git 커밋 안 함).

@@ -1,6 +1,6 @@
 name: 네이버 블로그 새 글 확인
 
-# 이 워크플로는 30분마다 소스 5개(블로그·구청 게시판·부리니·카페·서울시보)를
+# 이 워크플로는 30분마다 소스 4개(블로그·구청 게시판·카페·서울시보)를
 # 순차로 확인하고, 새 글이 있으면 텔레그램으로 알린 뒤 확인 기록을 커밋한다.
 #
 # 비용: 2026-08-30 리포를 공개로 돌린 뒤로 0원·0분이다. 공개 리포의 액션은
@@ -60,7 +60,7 @@ jobs:
         run: pip install requests beautifulsoup4 pypdf
 
       # rss.blog.naver.com이 통째로 응답 없을 때(2026-07-31 확인) 이 단계가
-      # job 전체 타임아웃까지 물고 늘어져 아래 무관한 소스(구청·부리니·카페·
+      # job 전체 타임아웃까지 물고 늘어져 아래 무관한 소스(구청·카페·
       # 시보) 알림까지 연쇄로 스킵됐다. 단계별 타임아웃 + continue-on-error로
       # 이 단계만 포기하고 나머지는 계속 진행하게 한다.
       - name: 블로그 새 글 확인 및 알림 전송
@@ -101,16 +101,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.BOARD_CHANNEL_ID || secrets.TELEGRAM_CHAT_ID }}
           SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
         run: python check_boards.py
-
-      - name: 부리니 새 매물 확인 및 알림 전송
-        timeout-minutes: 3
-        continue-on-error: true
-        env:
-          BOORINY_ID: ${{ secrets.BOORINY_ID }}
-          BOORINY_PW: ${{ secrets.BOORINY_PW }}
-          BOORINY_BOT_TOKEN: ${{ secrets.BOORINY_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python check_booriny.py
 
       - name: 부동산스터디 카페 새 글 확인 및 알림 전송
         timeout-minutes: 4
