@@ -490,6 +490,8 @@ def scrape_board(url, keywords, row_keywords=(), name=""):
             full_link = url  # 자바스크립트로만 열리는 글은 게시판 주소로 안내
         else:
             full_link = urljoin(url, link)
+        # 12/3: 영등포구청 글 주소가 「http://www.ydp.go.kr:443/...」(http 에 https 포트)로 와서 폰에서 안 열림 → https 로 고침
+        full_link = re.sub(r"^http://([^/:]+):443(?=/|$)", r"https://\1", full_link)
 
         # 행에서 날짜를 모두 모아 공고일을 고른다(게시기간 종료일 등 미래 날짜 배제).
         date_candidates = DATE_ALL_RE.findall(row.get_text(" ", strip=True))
