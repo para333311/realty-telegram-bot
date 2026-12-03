@@ -83,6 +83,11 @@ def send_album(token, chat_id, images, caption):
                 r = requests.post("https://api.telegram.org/bot%s/sendMediaGroup" % token,
                                   data={"chat_id": chat_id, "media": json.dumps(media, ensure_ascii=False)},
                                   files=files, timeout=120)
+            if r.status_code >= 500:   # 텔레그램 일시 오류(502) — 잠깐 쉬고 다시
+                time.sleep(10)
+                for f in files.values():
+                    f[1].seek(0)
+                continue
             if r.status_code == 429:
                 try:
                     time.sleep(r.json()["parameters"]["retry_after"] + 1)
@@ -91,6 +96,9 @@ def send_album(token, chat_id, images, caption):
                 for f in files.values():
                     f[1].seek(0)
                 continue
-            r.raise_for_status()
+            if not r.ok:   # 주소에 봇 열쇠가 들어 있어 raise_for_status 대신 상태만
+                raise RuntimeError("텔레그램 %s: %s" % (r.status_code, r.text[:200]))
             break
+        else:
+            raise RuntimeError("텔레그램 %s (3번 실패)" % r.status_code)
         time.sleep(3)
