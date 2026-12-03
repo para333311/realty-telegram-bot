@@ -34,6 +34,7 @@ import urllib3
 from bs4 import BeautifulSoup
 
 import keywords as keyword_presets
+import sibo_pages
 from check_once import send_message
 
 try:
@@ -98,7 +99,7 @@ def fetch_issue_list(session):
 
 
 def extract_matches(session, filename):
-    """PDF 목차에서 재개발 키워드가 든 항목만 뽑는다. 다운로드 실패시 None."""
+    """PDF 목차에서 재개발 키워드가 든 항목만 (고시 번호, 제목) 으로 뽑고 PDF 바이트도 돌려준다. 다운로드 실패시 (None, None)."""
     url = PDF_BASE + filename
     r = session.get(
         url,
@@ -106,7 +107,7 @@ def extract_matches(session, filename):
         timeout=(15, 60), verify=False,
     )
     if r.content[:4] != b"%PDF":
-        return None
+        return None, None
 
     from pypdf import PdfReader
 
@@ -118,11 +119,11 @@ def extract_matches(session, filename):
         found = ENTRY_RE.findall(text)
         if not found and entries:
             break
-        for _, title, _ in found:
-            entries.append(" ".join(title.split()))
+        for num, title, _ in found:
+            entries.append((num, " ".join(title.split())))
 
     # 대상 밖(재건축·지역주택·역세권 · 관리처분 뒤 단계)은 뺀다 — keywords.out_of_scope(11/30 · 게시판과 같은 줄)
-    return [t for t in entries if any(k in t for k in KEYWORDS) and not keyword_presets.out_of_scope(t)]
+    return [(n, t) for n, t in entries if any(k in t for k in KEYWORDS) and not keyword_presets.out_of_scope(t)], r.content
 
 
 def load_seen():
@@ -188,8 +189,9 @@ def main():
 
     for no in list(pending.keys()):
         info = pending[no]
+        pdf = None
         try:
-            matches = extract_matches(session, info["filename"])
+            matches, pdf = extract_matches(session, info["filename"])
         except Exception as e:
             logger.warning("제%s호 PDF 처리 중 오류: %s", no, e)
             matches = None
@@ -211,7 +213,7 @@ def main():
             # 보내다 실패하면 이 호수만 다음 회차에 다시(뒤 호수와 기록 저장은 막지 않는다).
             head = f"📰 [서울시보 제{no}호, {info['date']}]\n재개발 관련 목차\n\n"
             # 파라님 10/1: 「정비계획」·「정비구역」 이 든 항목은 앞에 🔴 — 한눈에 보이게.
-            items = [f"{'🔴 ' if RED_MARK.search(t) else ''}{i}. {t}" for i, t in enumerate(matches, 1)]
+            items = [f"{'🔴 ' if RED_MARK.search(t) else ''}{i}. {t}" for i, (_, t) in enumerate(matches, 1)]
             chunks, cur = [], ""
             for it in items:
                 if cur and len(head) + len(cur) + len(it) + len(LIST_URL) + 4 > 3900:
@@ -228,6 +230,20 @@ def main():
                 if info["attempts"] < MAX_ATTEMPTS:
                     continue
             logger.info("제%s호: 재개발 관련 %d건 알림", no, len(matches))
+            # 파라님 12/3 「레드버튼 붙는 부분은 그 해당 부분만 발췌해서 텔로 같이 · 이미지로」 — 🔴 고시 본문 쪽을 잘라 앨범으로
+            #   실패해도 목차 알림·기록은 그대로(로그만)
+            for n, t in matches:
+                if not RED_MARK.search(t):
+                    continue
+                try:
+                    imgs = sibo_pages.notice_images(pdf, n)
+                    if imgs:
+                        sibo_pages.send_album(token, chat_id, imgs, f"🔴 서울시보 제{no}호 · 고시 제{n}호\n{t}\n본문 {len(imgs)}쪽")
+                        logger.info("제%s호: 🔴 제%s호 본문 %d쪽 보냄", no, n, len(imgs))
+                    else:
+                        logger.warning("제%s호: 🔴 제%s호 본문 쪽을 못 찾음", no, n)
+                except Exception as e:
+                    logger.warning("제%s호: 🔴 제%s호 본문 그림 실패: %s", no, n, e)
         else:
             logger.info("제%s호: 재개발 관련 항목 없음", no)
 
