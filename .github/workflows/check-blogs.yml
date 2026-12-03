@@ -57,7 +57,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: 의존성 설치
-        run: pip install requests beautifulsoup4 pypdf
+        run: pip install requests beautifulsoup4 pypdf pymupdf
 
       # rss.blog.naver.com이 통째로 응답 없을 때(2026-07-31 확인) 이 단계가
       # job 전체 타임아웃까지 물고 늘어져 아래 무관한 소스(구청·카페·
@@ -103,7 +103,7 @@ jobs:
         run: python check_cafe.py
 
       - name: 서울시보 재개발 관련 목차 확인 및 알림 전송
-        timeout-minutes: 5
+        timeout-minutes: 8   # 12/3 🔴 고시 본문 쪽 그림 앨범까지
         continue-on-error: true
         env:
           BOARD_BOT_TOKEN: ${{ secrets.BOARD_BOT_TOKEN }}
