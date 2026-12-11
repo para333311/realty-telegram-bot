@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 import naver_blog
+import summarize
 
 try:
     from dotenv import load_dotenv
@@ -347,7 +348,7 @@ def main():
             for post in reversed(new_posts):  # 오래된 글부터 순서대로 발송
                 send_message(
                     token, chat_id,
-                    f"🔔 [{blog_name}] 새 글 등록\n{post['title']}\n{post['link']}",
+                    summarize.message(blog_name, post["title"], post["link"]),
                 )
                 entry["links"].insert(0, post["link"])
                 entry["links"] = entry["links"][:SEEN_LINKS_KEEP]
