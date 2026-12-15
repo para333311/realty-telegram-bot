@@ -504,6 +504,132 @@ def scrape_board(url, keywords, row_keywords=(), name=""):
     return posts
 
 
+# ── 첨부파일을 파일로 같이 보내기(12/15 파라님 「미리보기 누르면 깨져 나옴」) ──
+# 구청 게시판의 「미리보기」 주소는 폰 인앱 브라우저에서 HTML 소스가 그대로 나온다. 직접 다운로드 링크로 받아 sendDocument 로 보낸다.
+# 게시판마다 첨부 꼴이 달라 호스트별로 한 줄씩 더한다(못 찾으면 글만 · 실패는 로그에만 적고 글 발송은 막지 않음).
+ATTACH_RULES = {
+    # 호스트: 다운로드 링크 href 에 들어 있는 낱말
+    "www.sd.go.kr": "downloadBbsFile.do",
+}
+ATTACH_EXTS = (".pdf", ".hwp", ".hwpx")
+ATTACH_MAX_COUNT = 6                    # 한 공고에서 앞 6개까지
+ATTACH_MAX_BYTES = 20 * 1024 * 1024     # 한 공고 합 20MB(텔레 봇 상한)
+ATTACH_DAILY_MAX = 30                   # 하루 받기 상한(살살)
+
+
+def attachment_links(html, base_url):
+    """글 상세 HTML 에서 (파일명, 다운로드 주소, 식별키) 목록을 뽑는다. 규칙 없는 호스트면 빈 목록."""
+    from urllib.parse import urlparse
+
+    host = urlparse(base_url).netloc
+    needle = ATTACH_RULES.get(host)
+    if not needle:
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    out, seen_keys = [], set()
+    for a in soup.find_all("a", href=True):
+        href = re.sub(r"\s+", "", a["href"])
+        if needle not in href:
+            continue
+        key = href.split("?", 1)[-1]
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        label = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip()
+        label = re.sub(r"^(pdf|hwpx?|zip|xlsx?|docx?)\s*파일\s*", "", label, flags=re.I)
+        out.append((label, urljoin(base_url, href), key))
+    return out
+
+
+def send_document(token, chat_id, filename, content, caption):
+    import check_once
+
+    wait = check_once._last_send_at + check_once.SEND_INTERVAL - time.time()
+    if wait > 0:
+        time.sleep(wait)
+    r = requests.post(
+        f"https://api.telegram.org/bot{token}/sendDocument",
+        data={"chat_id": chat_id, "caption": caption[:1000]},
+        files={"document": (filename, content)},
+        timeout=120,
+    )
+    check_once._last_send_at = time.time()
+    r.raise_for_status()
+
+
+def send_attachments(token, chat_id, entry, post, today=None):
+    """새 공고 글 바로 뒤에 첨부(.pdf·.hwp·.hwpx)를 파일로 보낸다. 보낸 첨부는 entry['files'] 에 적어 다시 안 보낸다."""
+    link = post.get("link", "")
+    from urllib.parse import urlparse
+
+    if urlparse(link).netloc not in ATTACH_RULES or link.rstrip("/").endswith(".do"):
+        return 0
+    today = today or datetime.now(KST).strftime("%Y-%m-%d")
+    day = entry.setdefault("files_day", {"date": today, "n": 0})
+    if day.get("date") != today:
+        day["date"], day["n"] = today, 0
+    try:
+        r = _get(link)
+        r.encoding = _page_encoding(r)
+        r.raise_for_status()
+        links = attachment_links(r.text, link)
+    except Exception as e:
+        logger.warning("첨부 목록 못 읽음 [%s] %s: %s", entry.get("name"), post["title"], e)
+        return 0
+    sent_keys = entry.setdefault("files", [])
+    links = [x for x in links if x[2] not in sent_keys]
+    if not links:
+        return 0
+    total = len(links)
+    picked, size, extra = [], 0, []
+    sent = 0
+    for i, (label, url, key) in enumerate(links, 1):
+        if i > ATTACH_MAX_COUNT:
+            extra.append(url)
+            continue
+        if day["n"] >= ATTACH_DAILY_MAX:
+            logger.info("첨부 하루 상한 — 원문 링크만 [%s]", post["title"])
+            extra.append(url)
+            continue
+        try:
+            time.sleep(2)  # 살살
+            resp = _get(url, referer=link)
+            resp.raise_for_status()
+            data = resp.content
+        except Exception as e:
+            logger.warning("첨부 받기 실패 [%s] %s: %s", post["title"], label, e)
+            extra.append(url)
+            continue
+        name = label or "첨부"
+        if not name.lower().endswith(ATTACH_EXTS):
+            cd = resp.headers.get("Content-Disposition", "")
+            m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)", cd)
+            if m:
+                from urllib.parse import unquote
+                name = unquote(m.group(1))
+        if not name.lower().endswith(ATTACH_EXTS):
+            logger.info("첨부 형식 밖이라 건너뜀 [%s] %s", post["title"], name)
+            continue
+        if size + len(data) > ATTACH_MAX_BYTES:
+            logger.info("첨부 합 20MB 넘어 원문 링크만 [%s] %s", post["title"], name)
+            extra.append(url)
+            continue
+        try:
+            send_document(token, chat_id, name, data, f"{post['title']}\n첨부 {i}/{total}")
+        except Exception as e:
+            logger.warning("첨부 발송 실패 [%s] %s: %s", post["title"], name, e)
+            continue
+        size += len(data)
+        sent += 1
+        day["n"] += 1
+        sent_keys.insert(0, key)
+        logger.info("notified: [%s] 첨부 %s", entry.get("name"), name)
+    del sent_keys[SEEN_KEEP:]
+    if extra:
+        send_message(token, chat_id, "📎 못 보낸 첨부(원문 링크)\n" + "\n".join(extra), disable_preview=True)
+    return sent
+
+
 def post_key(post):
     # 링크는 순번/토큰 등 가변 값이 섞이는 게시판이 있어 제목+날짜로 식별한다
     return f"{post['title']}#{post['date']}"
@@ -654,6 +780,10 @@ def main():
                 )
                 entry["keys"].insert(0, post_key(post))
                 logger.info("notified: [%s] %s", name, post["title"])
+                try:
+                    send_attachments(token, chat_id, entry, post)
+                except Exception as e:  # 첨부 실패가 글 발송·기록을 막지 않게
+                    logger.warning("첨부 처리 실패 [%s] %s: %s", name, post["title"], e)
 
             entry["name"] = name
             entry["keys"] = entry["keys"][:SEEN_KEEP]
