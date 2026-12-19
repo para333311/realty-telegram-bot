@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: 의존성 설치
-        run: pip install requests
+        run: pip install -r requirements.txt
 
       - name: 이웃 목록 동기화
         timeout-minutes: 5
