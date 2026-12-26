@@ -12,12 +12,13 @@
 # === 직접 추가 (동기화가 건드리지 않습니다) ===
 
 # === 네이버 이웃 자동 동기화 (여기는 통째로 다시 씁니다) ===
-ojh919
-0114usa
-joyland7499
-investinhouses
-asclepina
 nogosanace
+ojh919
+parkterrace501
+asclepina
+joyland7499
+0114usa
+investinhouses
 djhomelife
 hs_kuma
 branchmom
@@ -25,7 +26,6 @@ best-won0623
 hoonihooon_
 sbk4021
 5d5ng
-parkterrace501
 ihn777
 goodie_hj
 tori_sis_life
