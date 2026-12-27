@@ -12,10 +12,10 @@
 # === 직접 추가 (동기화가 건드리지 않습니다) ===
 
 # === 네이버 이웃 자동 동기화 (여기는 통째로 다시 씁니다) ===
-nogosanace
-ojh919
-parkterrace501
 asclepina
+ojh919
+nogosanace
+parkterrace501
 joyland7499
 0114usa
 investinhouses
